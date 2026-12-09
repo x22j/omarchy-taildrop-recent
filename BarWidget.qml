@@ -60,7 +60,11 @@ BarWidget {
     seenFile.setText(JSON.stringify({ seenAt: now }) + "\n")
   }
 
-  function openFile(path) { Quickshell.execDetached(["xdg-open", path]) }
+  // bin/open checks the path still holds the file that was received before
+  // opening it, and drops the entry from the list if it doesn't.
+  function openFile(entry) {
+    Quickshell.execDetached(["bash", pluginDir + "/bin/open", stateDir + "/history.jsonl", entry.dev, entry.ino, entry.path])
+  }
   function showInFolder(path) { Quickshell.execDetached(["xdg-open", Model.dirname(path)]) }
   function openFolder() { Quickshell.execDetached(["xdg-open", folder]) }
 
@@ -290,7 +294,7 @@ BarWidget {
             cursorShape: Qt.PointingHandCursor
             onClicked: function(mouse) {
               if (mouse.button === Qt.RightButton) root.showInFolder(row.modelData.path)
-              else root.openFile(row.modelData.path)
+              else root.openFile(row.modelData)
               root.close()
             }
           }

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.x22j.taildrop-recent",
   "name": "Taildrop Recent",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "x22j",
   "license": "MIT",
   "description": "A bar icon that lights up when files arrive over Tailscale Taildrop and lists what you received recently. Works alongside Omarchy's own Taildrop receiver.",

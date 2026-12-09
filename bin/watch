@@ -10,7 +10,9 @@
 # Browser downloads never pass through staging, so they never show up here.
 #
 # Usage: watch <state-dir>
-# Appends {"path","name","time"} lines to <state-dir>/history.jsonl, and
+# Appends {"path","name","time","dev","ino"} lines to
+# <state-dir>/history.jsonl (dev and ino identify the file itself, so a later
+# file that takes the same path is never mistaken for it), and
 # keeps <state-dir>/status.json saying which folder files are saved to and
 # what, if anything, is wrong. The bar widget reads both files.
 
@@ -39,9 +41,11 @@ fi
 [[ -d $staging ]] || mkdir -p -m 700 -- "$staging" || exit 1
 
 record() {
-  local path=$1 line
+  local path=$1 line id
+  id=$(stat -c '%d %i' -- "$path" 2>/dev/null) || return
   line=$(jq -cn --arg path "$path" --arg name "${path##*/}" --argjson time "$(date +%s%3N)" \
-    '{path: $path, name: $name, time: $time}') || return
+    --arg dev "${id% *}" --arg ino "${id#* }" \
+    '{path: $path, name: $name, time: $time, dev: $dev, ino: $ino}') || return
   {
     flock 9
     printf '%s\n' "$line" >>"$history"

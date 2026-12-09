@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Opens a received file, but only if its path still holds that same file:
+# the device and inode recorded when it arrived must match. Otherwise the
+# file was moved or deleted and something else may have taken its name, so
+# nothing is opened and the stale entries are pruned from the list.
+#
+# Usage: open <history.jsonl> <dev> <ino> <path>
+
+set -uo pipefail
+
+history=${1:?usage: open <history.jsonl> <dev> <ino> <path>}
+dev=${2:?} ino=${3:?} path=${4:?}
+here=${BASH_SOURCE[0]%/*}
+
+[[ $dev =~ ^[0-9]+$ && $ino =~ ^[0-9]+$ && $path == /* ]] || exit 2
+
+if [[ -f $path && $(stat -c '%d %i' -- "$path" 2>/dev/null) == "$dev $ino" ]]; then
+  exec xdg-open "$path"
+fi
+
+bash "$here/prune" "$history"
+exit 1

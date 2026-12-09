@@ -65,6 +65,11 @@ with `inotifywait`, remembers each staged file's inode, and when the staged
 name is deleted, finds the file in Downloads with the same inode. That is the
 file that arrived, under the name it was saved as.
 
+Each entry also records the file's device and inode. Opening a file checks
+that its path still holds that same file, and entries whose path now holds
+something else are dropped, so a later file that takes a received file's name
+is never opened in its place.
+
 The list is kept in `~/.local/state/taildrop-recent/` (at most 100 entries).
 Nothing leaves your computer.
 

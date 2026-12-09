@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Drops history entries whose file has been moved or deleted since.
+# Drops history entries whose file has been moved or deleted since, or whose
+# path now holds a different file (another device or inode than was received).
 # With --clear, drops every entry.
 #
 # Usage: prune <history.jsonl> [--clear]
@@ -19,8 +20,12 @@ fi
 
 tmp=$(mktemp -- "$history.XXXXXX") || exit 1
 while IFS= read -r line; do
-  path=$(jq -r '.path | strings' <<<"$line" 2>/dev/null) || continue
-  [[ -n $path && -e $path ]] && printf '%s\n' "$line"
+  # "dev ino path": the ids hold no spaces, so the path is everything after them.
+  fields=$(jq -j '[.path, .dev, .ino] | if all(type == "string") then "\(.[1]) \(.[2]) \(.[0])" else empty end' <<<"$line" 2>/dev/null) || continue
+  dev=${fields%% *} rest=${fields#* }
+  ino=${rest%% *} path=${rest#* }
+  [[ -n $path && $dev =~ ^[0-9]+$ && $ino =~ ^[0-9]+$ ]] || continue
+  [[ $(stat -c '%d %i' -- "$path" 2>/dev/null) == "$dev $ino" ]] && printf '%s\n' "$line"
 done <"$history" >"$tmp"
 
 if cmp -s -- "$tmp" "$history"; then
