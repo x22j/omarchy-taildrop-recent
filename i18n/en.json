@@ -1,0 +1,18 @@
+{
+  "title": "Taildrop",
+  "status.savedTo": "Files sent to this computer are saved to %1",
+  "status.receiverOff": "Omarchy's Taildrop receiver isn't running, so nothing is being received",
+  "status.missingInotify": "Install inotify-tools to list received files",
+  "status.watchFailed": "Can't follow the Taildrop folder right now; trying again shortly",
+  "empty": "Nothing received yet",
+  "time.today": "Today, %1",
+  "time.new": "New · %1",
+  "hint": "Click to open · right-click to show in folder",
+  "action.openFolder": "Open Folder",
+  "action.clear": "Clear List",
+  "tooltip.idle": "Taildrop: recently received files",
+  "tooltip.new": {
+    "one": "%1 new file received over Taildrop",
+    "other": "%1 new files received over Taildrop"
+  }
+}

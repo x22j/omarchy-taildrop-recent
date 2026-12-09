@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Drops history entries whose file has been moved or deleted since.
+# With --clear, drops every entry.
+#
+# Usage: prune <history.jsonl> [--clear]
+
+set -uo pipefail
+
+history=${1:?usage: prune <history.jsonl> [--clear]}
+[[ -f $history ]] || exit 0
+
+exec 9>"$history.lock"
+flock 9
+
+if [[ ${2:-} == --clear ]]; then
+  : >"$history"
+  exit 0
+fi
+
+tmp=$(mktemp -- "$history.XXXXXX") || exit 1
+while IFS= read -r line; do
+  path=$(jq -r '.path | strings' <<<"$line" 2>/dev/null) || continue
+  [[ -n $path && -e $path ]] && printf '%s\n' "$line"
+done <"$history" >"$tmp"
+
+if cmp -s -- "$tmp" "$history"; then
+  rm -f -- "$tmp"
+else
+  mv -- "$tmp" "$history"
+fi

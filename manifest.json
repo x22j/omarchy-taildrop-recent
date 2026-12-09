@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.x22j.taildrop-recent",
+  "name": "Taildrop Recent",
+  "version": "1.0.0",
+  "author": "x22j",
+  "license": "MIT",
+  "description": "A bar icon that lights up when files arrive over Tailscale Taildrop and lists what you received recently. Works alongside Omarchy's own Taildrop receiver.",
+  "kinds": ["service", "bar-widget"],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Taildrop Recent",
+    "description": "Files received over Taildrop. Click for the list, right-click to open the folder.",
+    "category": "Network",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "maxItems": 8,
+      "showWhenEmpty": true
+    },
+    "schema": [
+      { "key": "maxItems", "type": "integer", "label": "Files to list", "min": 1, "max": 30, "step": 1, "defaultValue": 8 },
+      { "key": "showWhenEmpty", "type": "boolean", "label": "Show the icon when nothing new has arrived", "defaultValue": true }
+    ]
+  }
+}

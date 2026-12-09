@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Reports the files that Omarchy's own Taildrop receiver
+# (omarchy-tailscale-receive) delivers, without receiving anything itself:
+# two receivers would race each other for the same files.
+#
+# The receiver has `tailscale file get` write each file into a staging folder,
+# hard-links it into the downloads folder under a free name, then deletes the
+# staged name. So this remembers each staged file's inode, and when the staged
+# name is deleted, finds the entry in the downloads folder with that inode.
+# Browser downloads never pass through staging, so they never show up here.
+#
+# Usage: watch <state-dir>
+# Appends {"path","name","time"} lines to <state-dir>/history.jsonl, and
+# keeps <state-dir>/status.json saying which folder files are saved to and
+# what, if anything, is wrong. The bar widget reads both files.
+
+set -uo pipefail
+
+state=${1:?usage: watch <state-dir>}
+history=$state/history.jsonl
+
+# The folder the receiver uses: its service's XDG_DOWNLOAD_DIR, else ~/Downloads.
+dir=$(systemctl --user show-environment 2>/dev/null | sed -n 's/^XDG_DOWNLOAD_DIR=//p')
+dir=${dir:-${XDG_DOWNLOAD_DIR:-"$HOME/Downloads"}}
+staging=$dir/.omarchy-taildrop
+
+status() {
+  jq -cn --arg folder "$dir" --arg problem "$1" '{folder: $folder, problem: $problem}' >"$state/status.json.tmp" &&
+    mv -- "$state/status.json.tmp" "$state/status.json"
+}
+
+mkdir -p -- "$state" && touch -- "$history" || exit 1
+
+if ! command -v inotifywait >/dev/null; then
+  status missingInotify
+  exit 3
+fi
+# The receiver makes this folder too, with the same mode.
+[[ -d $staging ]] || mkdir -p -m 700 -- "$staging" || exit 1
+
+record() {
+  local path=$1 line
+  line=$(jq -cn --arg path "$path" --arg name "${path##*/}" --argjson time "$(date +%s%3N)" \
+    '{path: $path, name: $name, time: $time}') || return
+  {
+    flock 9
+    printf '%s\n' "$line" >>"$history"
+    if (($(wc -l <"$history") > 200)); then
+      tail -n 100 -- "$history" >"$history.tmp" && mv -- "$history.tmp" "$history"
+    fi
+  } 9>"$history.lock"
+}
+
+declare -A staged=()
+shopt -s nullglob dotglob
+for file in "$staging"/*; do
+  [[ -f $file ]] && staged[${file##*/}]=$(stat -c %i -- "$file")
+done
+
+status ""
+# Say so if watching stops for any reason other than being stopped.
+trap 'status watchFailed' EXIT
+trap 'trap - EXIT; exit 0' TERM INT HUP
+
+# The loop runs in this shell rather than in a pipeline's subshell, so that
+# stopping this script stops it; inotifywait is told to exit when this script
+# does, so nothing outlives the shell that started it.
+# %e never contains a slash and a file name can't, so the first one splits them.
+while IFS= read -r event; do
+  kind=${event%%/*}
+  name=${event#*/}
+  case $kind in
+  *ISDIR*) ;;
+  *DELETE*)
+    ino=${staged[$name]:-}
+    unset 'staged[$name]'
+    # Clipboard transfers go to their own folder and announce themselves.
+    [[ -n $ino && $name != omarchy-clipboard-* ]] || continue
+    path=$(find "$dir" -maxdepth 1 -inum "$ino" -print -quit 2>/dev/null)
+    [[ -n $path ]] && record "$path"
+    ;;
+  *)
+    [[ -f $staging/$name ]] && staged[$name]=$(stat -c %i -- "$staging/$name")
+    ;;
+  esac
+done < <(exec setpriv --pdeathsig TERM -- inotifywait -m -q -e create -e moved_to -e close_write -e delete --format '%e/%f' -- "$staging")
