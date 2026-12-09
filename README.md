@@ -15,6 +15,8 @@ hour ago without digging through Downloads.
 - Right-click the icon to open the Downloads folder.
 - Files that were moved or deleted since drop off the list when it opens.
 
+![Taildrop Recent: the list of received files](preview.png)
+
 It doesn't receive anything itself, so it never competes with Omarchy's
 receiver, and it only lists files that came over Taildrop: browser downloads
 and everything else in the folder are left out.
