@@ -63,7 +63,7 @@ BarWidget {
   // bin/open checks the path still holds the file that was received before
   // opening it, and drops the entry from the list if it doesn't.
   function openFile(entry) {
-    Quickshell.execDetached(["bash", pluginDir + "/bin/open", stateDir + "/history.jsonl", entry.dev, entry.ino, entry.path])
+    Quickshell.execDetached(["bash", pluginDir + "/bin/open", stateDir + "/history.jsonl", entry.id, entry.path])
   }
   function showInFolder(path) { Quickshell.execDetached(["xdg-open", Model.dirname(path)]) }
   function openFolder() { Quickshell.execDetached(["xdg-open", folder]) }

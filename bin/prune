@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Drops history entries whose file has been moved or deleted since, or whose
-# path now holds a different file (another device or inode than was received).
-# With --clear, drops every entry.
+# Drops history entries whose file has been changed, moved or deleted since,
+# or whose path now holds a different file: anything whose identity (see
+# bin/identity.sh) no longer matches the one recorded when it arrived. Entries
+# from older versions, which recorded no identity or only a device and inode,
+# are dropped too, since they can't be checked. With --clear, drops every
+# entry.
 #
 # Usage: prune <history.jsonl> [--clear]
 
@@ -9,6 +12,8 @@ set -uo pipefail
 
 history=${1:?usage: prune <history.jsonl> [--clear]}
 [[ -f $history ]] || exit 0
+here=${BASH_SOURCE[0]%/*}
+source "$here/identity.sh" || exit 1
 
 exec 9>"$history.lock"
 flock 9
@@ -20,12 +25,11 @@ fi
 
 tmp=$(mktemp -- "$history.XXXXXX") || exit 1
 while IFS= read -r line; do
-  # "dev ino path": the ids hold no spaces, so the path is everything after them.
-  fields=$(jq -j '[.path, .dev, .ino] | if all(type == "string") then "\(.[1]) \(.[2]) \(.[0])" else empty end' <<<"$line" 2>/dev/null) || continue
-  dev=${fields%% *} rest=${fields#* }
-  ino=${rest%% *} path=${rest#* }
-  [[ -n $path && $dev =~ ^[0-9]+$ && $ino =~ ^[0-9]+$ ]] || continue
-  [[ $(stat -c '%d %i' -- "$path" 2>/dev/null) == "$dev $ino" ]] && printf '%s\n' "$line"
+  # "id path": the id holds no spaces, so the path is everything after it.
+  fields=$(jq -j '[.path, .id] | if all(type == "string") then "\(.[1]) \(.[0])" else empty end' <<<"$line" 2>/dev/null) || continue
+  id=${fields%% *} path=${fields#* }
+  [[ -n $id && $path == /* ]] || continue
+  current=$(identity "$path") && [[ $current == "$id" ]] && printf '%s\n' "$line"
 done <"$history" >"$tmp"
 
 if cmp -s -- "$tmp" "$history"; then

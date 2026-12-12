@@ -13,7 +13,8 @@ hour ago without digging through Downloads.
 - Click it for the list: click a file to open it, right-click a file to show
   it in its folder.
 - Right-click the icon to open the Downloads folder.
-- Files that were moved or deleted since drop off the list when it opens.
+- Files that were moved, deleted or changed since drop off the list when it
+  opens.
 
 ![Taildrop Recent: the list of received files](preview.png)
 
@@ -65,10 +66,14 @@ with `inotifywait`, remembers each staged file's inode, and when the staged
 name is deleted, finds the file in Downloads with the same inode. That is the
 file that arrived, under the name it was saved as.
 
-Each entry also records the file's device and inode. Opening a file checks
-that its path still holds that same file, and entries whose path now holds
-something else are dropped, so a later file that takes a received file's name
-is never opened in its place.
+Each entry also records the file's identity: its device, inode, size,
+modification time and birth time. Device and inode alone aren't enough,
+because a deleted file's inode number can go straight to the next file saved
+under the same name. Opening a file checks that its path still holds that same
+file, and entries whose path now holds something else are dropped, so a later
+file that takes a received file's name is never opened in its place. A
+received file that you edit afterwards drops off the list too, since it is no
+longer exactly what arrived.
 
 The list is kept in `~/.local/state/taildrop-recent/` (at most 100 entries).
 Nothing leaves your computer.

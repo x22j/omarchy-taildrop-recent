@@ -16,14 +16,18 @@ function dirname(path) {
   return slash > 0 ? path.slice(0, slash) : "/"
 }
 
-function isId(value) {
-  return typeof value === "string" && /^[0-9]{1,20}$/.test(value)
+// A file identity as bin/identity.sh writes it: "dev:ino:size:mtime:btime",
+// the two times in seconds with nine decimals.
+function isIdentity(value) {
+  return typeof value === "string" && value.length <= 128 &&
+    /^[0-9]{1,20}:[0-9]{1,20}:[0-9]{1,20}:-?[0-9]{1,20}\.[0-9]{9}:-?[0-9]{1,20}\.[0-9]{9}$/.test(value)
 }
 
 // history.jsonl, oldest first, to entries newest first:
-// { path, name, time, dev, ino } with time in epoch milliseconds. dev and ino
-// stay strings (an inode can exceed what a JS number holds exactly); entries
-// without them can't be checked before opening, so they are left out.
+// { path, name, time, id } with time in epoch milliseconds. id stays a string
+// (an inode can exceed what a JS number holds exactly); entries without one,
+// including those older versions wrote with only a device and inode, can't be
+// checked before opening, so they are left out.
 function parseHistory(text) {
   var lines = String(text || "").split("\n")
   var entries = []
@@ -36,8 +40,8 @@ function parseHistory(text) {
     if (entry.path.charAt(0) !== "/" || entry.path.length > 4096) continue
     var time = Number(entry.time)
     if (!isFinite(time) || time <= 0) continue
-    if (!isId(entry.dev) || !isId(entry.ino)) continue
-    entries.push({ path: entry.path, name: basename(entry.path).slice(0, 255), time: time, dev: entry.dev, ino: entry.ino })
+    if (!isIdentity(entry.id)) continue
+    entries.push({ path: entry.path, name: basename(entry.path).slice(0, 255), time: time, id: entry.id })
   }
   entries.reverse()
   return entries.slice(0, historyLimit)

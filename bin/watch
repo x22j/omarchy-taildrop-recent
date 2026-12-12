@@ -10,9 +10,9 @@
 # Browser downloads never pass through staging, so they never show up here.
 #
 # Usage: watch <state-dir>
-# Appends {"path","name","time","dev","ino"} lines to
-# <state-dir>/history.jsonl (dev and ino identify the file itself, so a later
-# file that takes the same path is never mistaken for it), and
+# Appends {"path","name","time","id"} lines to <state-dir>/history.jsonl
+# (id identifies the file itself, see bin/identity.sh, so a later file that
+# takes the same path is never mistaken for it), and
 # keeps <state-dir>/status.json saying which folder files are saved to and
 # what, if anything, is wrong. The bar widget reads both files.
 
@@ -20,6 +20,8 @@ set -uo pipefail
 
 state=${1:?usage: watch <state-dir>}
 history=$state/history.jsonl
+here=${BASH_SOURCE[0]%/*}
+source "$here/identity.sh" || exit 1
 
 # The folder the receiver uses: its service's XDG_DOWNLOAD_DIR, else ~/Downloads.
 dir=$(systemctl --user show-environment 2>/dev/null | sed -n 's/^XDG_DOWNLOAD_DIR=//p')
@@ -42,10 +44,9 @@ fi
 
 record() {
   local path=$1 line id
-  id=$(stat -c '%d %i' -- "$path" 2>/dev/null) || return
-  line=$(jq -cn --arg path "$path" --arg name "${path##*/}" --argjson time "$(date +%s%3N)" \
-    --arg dev "${id% *}" --arg ino "${id#* }" \
-    '{path: $path, name: $name, time: $time, dev: $dev, ino: $ino}') || return
+  id=$(identity "$path") || return
+  line=$(jq -cn --arg path "$path" --arg name "${path##*/}" --argjson time "$(date +%s%3N)" --arg id "$id" \
+    '{path: $path, name: $name, time: $time, id: $id}') || return
   {
     flock 9
     printf '%s\n' "$line" >>"$history"
